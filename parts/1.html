@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Self — the website that rewrites itself</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0d12;overflow:hidden}
+  #stage{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#0b0d12}
+  #kernelBtn{position:fixed;left:9px;bottom:9px;z-index:9;width:26px;height:26px;border-radius:9px;
+    border:1px solid #ffffff1f;background:#ffffff0d;color:#ffffff55;font:12px/1 system-ui;cursor:pointer;
+    opacity:.3;transition:opacity .15s,background .15s;padding:0}
+  #kernelBtn:hover{opacity:1;background:#ffffff24;color:#fff}
+  #sheet{position:fixed;left:10px;right:10px;bottom:10px;z-index:10;max-width:820px;max-height:80vh;
+    display:none;flex-direction:column;gap:8px;background:#12151d;color:#e7eaf2;border:1px solid #ffffff24;
+    border-radius:16px;padding:12px;box-shadow:0 24px 70px #000b;
+    font:13px ui-monospace,SFMono-Regular,Menlo,monospace}
+  #sheet.on{display:flex}
+  #sheet h3{margin:0;font:600 13px ui-sans-serif,system-ui;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  #sheet h3 span{font-weight:400;color:#8d96ab;font-size:12px}
+  #sheet textarea{flex:1;min-height:190px;width:100%;resize:vertical;background:#0a0c12;color:#dfe4ef;
+    border:1px solid #ffffff1a;border-radius:10px;padding:10px;font:12px/1.5 ui-monospace,Menlo,monospace;outline:none}
+  #sheet .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  #sheet button{border:1px solid #ffffff1f;background:#1b2030;color:#dfe4ef;border-radius:8px;
+    padding:6px 10px;font:12px ui-sans-serif,system-ui;cursor:pointer}
+  #sheet button:hover{background:#232a3c}
+  #sheet button.pri{background:#2c3a63;border-color:#3d5290}
+  #sheet .hint{color:#8d96ab;font:12px ui-sans-serif,system-ui;line-height:1.45;margin:0}
+  #sheet input[type=file]{display:none}
+  #sheetNote{color:#39d3a4;font:12px ui-sans-serif,system-ui;margin:0}
+</style>
+</head>
+<body>
+<iframe id="stage" title="app"></iframe>
+<button id="kernelBtn" title="Kernel — edit or restore the source by hand">⚙</button>
+
+<div id="sheet">
+  <h3>Kernel <span>the shell that stays put — your safety net</span></h3>
+  <p class="hint">Everything you see in the page is this file. Saving here rewrites the site immediately.</p>
+  <textarea id="sheetSrc" spellcheck="false"></textarea>
+  <p id="sheetNote"></p>
+  <div class="row">
+    <button class="pri" id="sheetSave">Save &amp; reload</button>
+    <button id="sheetReset">Restore original</button>
+    <button id="sheetDownload">Download file</button>
+    <button id="sheetImport">Import file…</button>
+    <button id="sheetClose" style="margin-left:auto">Close</button>
+  </div>
+  <input type="file" id="sheetFile" accept=".html,text/html">
+</div>
+
+<script type="text/plain" id="seed">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Self</title>
+<style>
+:root{
+  --bg:#0b0d12;--panel:#11151d;--panel2:#161b25;--line:#ffffff16;
+  --tx:#e7eaf2;--dim:#939cb0;--acc:#7c9cff;--ok:#39d3a4;--bad:#ff7a8a;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--tx);height:100vh;height:100dvh;display:flex;flex-direction:column;
+  font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+header{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:9px 12px 9px 14px;
+  border-bottom:1px solid var(--line);background:#0d1017}
+.brand{display:flex;align-items:center;gap:8px;font-weight:650;letter-spacing:.2px;white-space:nowrap}
+.bulb{width:9px;height:9px;border-radius:50%;background:var(--dim);transition:background .2s,box-shadow .2s}
+.bulb.on{background:var(--ok);box-shadow:0 0 12px var(--ok)}
+.brand small{font-weight:400;color:var(--dim);font-size:12px;display:none}
+@media(min-width:640px){.brand small{display:inline}}
+nav{margin-left:auto;display:flex;gap:2px;overflow:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{border:0;background:transparent;color:var(--dim);padding:7px 11px;border-radius:9px;
+  font:inherit;font-size:13.5px;cursor:pointer;white-space:nowrap;transition:background .12s,color .12s}
+nav button:hover{color:var(--tx);background:#ffffff0d}
+nav button.on{color:var(--tx);background:#ffffff14}
+main{flex:1 1 auto;min-height:0;display:flex}
+.view{display:none;flex:1 1 auto;min-height:0;flex-direction:column}
+.view.on{display:flex}
