@@ -1,0 +1,37 @@
+      <div class="card">
+        <h2>Your data</h2>
+        <p class="d">The conversation, settings and this site's code live in this browser only. Nothing leaves it except calls to the model and servers you chose.</p>
+        <div class="row"><button class="btn danger" id="clearChat">Clear conversation</button>
+          <button class="btn" id="resetCfg">Reset all settings</button></div>
+      </div>
+    </div></div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  var LS={cfg:'self.cfg.v1',msgs:'self.msgs.v1',mcp:'self.mcp.v1'};
+  var DEFAULT_SYS =
+"You are the mind inside Self, a website that can rewrite its own source code.\n"+
+"The entire site is one HTML file. read_self returns it, patch_self edits it, write_self replaces it. Edits go live the moment your reply ends.\n"+
+"Rules:\n"+
+"- Make the smallest change that does what was asked. Keep every existing feature working (chat, voice, code editor, MCP connections, settings) and extend rather than remove.\n"+
+"- Keep it one file with no build step and no server. CDN script tags are fine when a library genuinely helps.\n"+
+"- After changing something, say in one or two plain sentences what you changed. The person reading is not a programmer: no jargon.\n"+
+"- You can call any web API with http_request, and MCP tools with list_mcp_tools / call_mcp_tool.\n"+
+"- If something is impossible in a browser (CORS, needing a secret server, needing a paid key), say so plainly and offer the closest thing that does work.\n"+
+"- Never invent data. If you could not fetch something, say so. Be brief unless asked for detail.";
+
+  var PRESETS=[
+    {id:'free',name:'Free — no key, nothing to sign up for',base:'https://text.pollinations.ai/v1',model:'openai-fast',
+     note:'Anonymous and free. It takes one request at a time and gets busy, so chatting is easy but rewriting its own code takes patience. Add a free key below for speed.'},
+    {id:'openrouter',name:'OpenRouter — free models, needs a free key',base:'https://openrouter.ai/api/v1',model:'google/gemma-4-31b-it:free',
+     note:'Free models end in ":free". Key at openrouter.ai/keys — no card needed. Much faster than the anon free tier.'},
+    {id:'groq',name:'Groq — very fast, free tier, needs a free key',base:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile',
+     note:'Free tier with generous limits. Key at console.groq.com/keys. If the model name has moved on, press Fetch list.'},
+    {id:'custom',name:'Something else (any OpenAI-compatible API)',base:'',model:'',note:'Any endpoint that speaks /chat/completions works.'}
+  ];
