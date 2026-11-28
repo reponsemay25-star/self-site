@@ -1,0 +1,39 @@
+  $('#saveCfg').addEventListener('click',function(){
+    cfg.preset=$('#preset').value;
+    cfg.base=$('#base').value.trim();
+    cfg.model=$('#model').value.trim();
+    cfg.key=$('#key').value.trim();
+    store(LS.cfg,cfg);syncChrome();toast('Saved');
+  });
+  $('#testCfg').addEventListener('click',async function(){
+    var base=$('#base').value.trim().replace(/\/+$/,''),model=$('#model').value.trim(),key=$('#key').value.trim();
+    if(!base||!model){toast('Server and model, please');return;}
+    var btn=this;btn.textContent='…';
+    try{
+      var h={'Content-Type':'application/json'};if(key)h.Authorization='Bearer '+key;
+      var r=await fetch(base+'/chat/completions',{method:'POST',headers:h,
+        body:JSON.stringify({model:model,messages:[{role:'user',content:'Say OK'}]})});
+      if(!r.ok) throw new Error(String(r.status)+' '+(await r.text()).slice(0,140));
+      toast('It works');
+    }catch(e){toast('Nope: '+e.message);}
+    btn.textContent='Test connection';
+  });
+  $('#speakOn').addEventListener('change',function(){cfg.speak=this.checked;store(LS.cfg,cfg);syncChrome();});
+  $('#voiceSel').addEventListener('change',function(){cfg.voice=this.value;store(LS.cfg,cfg);});
+  $('#handsFree').addEventListener('change',function(){cfg.handsFree=this.checked;store(LS.cfg,cfg);syncChrome();});
+  $('#saveSys').addEventListener('click',function(){cfg.system=$('#sys').value;store(LS.cfg,cfg);toast('Instructions saved');});
+  $('#resetSys').addEventListener('click',function(){$('#sys').value=DEFAULT_SYS;});
+  $('#clearChat').addEventListener('click',function(){
+    if(!confirm('Delete this conversation from this browser?'))return;
+    msgs=[];store(LS.msgs,msgs);rebuild();toast('Cleared');
+  });
+
+  /* ---------- boot ---------- */
+  E.spk.classList.toggle('on',!!cfg.speak);
+  rebuild();
+  scrollDown(true);
+})();
+<\/script>
+</body>
+</html>
+</script>
