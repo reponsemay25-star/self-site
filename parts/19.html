@@ -1,0 +1,46 @@
+
+  $('#srvList').addEventListener('click',async function(e){
+    var b=e.target.closest('button');if(!b)return;
+    var wrap=b.closest('.srv'),id=wrap.getAttribute('data-id');
+    var s=servers.filter(function(x){return x.id===id;})[0];if(!s)return;
+    if(b.getAttribute('data-act')==='del'){
+      servers=servers.filter(function(x){return x.id!==id;});saveServers();renderServers();toast('Removed');
+    }else{
+      b.textContent='…';
+      await mcpConnect(s);saveServers();renderServers();
+      toast(s.error?('Failed: '+s.error):('Connected — '+(s.tools||[]).length+' tools'));
+    }
+  });
+
+  $('#srvAdd').addEventListener('click',async function(){
+    var name=$('#srvName').value.trim(),url=$('#srvUrl').value.trim();
+    if(!name||!url){toast('Name and URL, please');return;}
+    var s={id:'s'+Date.now(),name:name,url:url,hk:$('#srvHk').value.trim(),hv:$('#srvHv').value.trim(),tools:[],session:null,error:null};
+    servers.push(s);saveServers();renderServers();
+    $('#srvName').value='';$('#srvUrl').value='';$('#srvHk').value='';$('#srvHv').value='';
+    toast('Looking for its tools…');
+    await mcpConnect(s);saveServers();renderServers();
+    toast(s.error?('Added, but it refused: '+s.error):('Connected — '+(s.tools||[]).length+' tools'));
+  });
+
+  $('#preset').addEventListener('change',function(){
+    var id=this.value,p=null;
+    for(var i=0;i<PRESETS.length;i++) if(PRESETS[i].id===id) p=PRESETS[i];
+    if(!p)return;
+    $('#base').value=p.base;$('#model').value=p.model;$('#presetNote').textContent=p.note;
+  });
+  $('#loadModels').addEventListener('click',async function(){
+    var base=$('#base').value.trim().replace(/\/+$/,''),key=$('#key').value.trim();
+    if(!base){toast('Set the server address first');return;}
+    var btn=this;btn.textContent='…';
+    try{
+      var h=key?{Authorization:'Bearer '+key}:{};
+      var r=await fetch(base+'/models',{headers:h});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      var j=await r.json();
+      var ids=((j.data||j.models||[])).map(function(m){return m.id||m.name;}).filter(Boolean).slice(0,250);
+      $('#modelList').innerHTML=ids.map(function(x){return '<option value="'+esc(x)+'">';}).join('');
+      toast(ids.length+' models found — the list is now in the Model box');
+    }catch(e){toast('Could not list models: '+e.message);}
+    btn.textContent='Fetch list';
+  });
