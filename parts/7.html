@@ -1,0 +1,51 @@
+
+  /* model names get retired; quietly repair configs saved by older versions */
+  var STALE={'gemini-2.0-flash':'gemini-3.8-flash','gemini-2.0-flash-001':'gemini-3.8-flash',
+    'gemini-2.0-flash-lite':'gemini-3.5-flash-lite','gemini-2.5-flash-preview-05-20':'gemini-3.8-flash',
+    'meta-llama/llama-3.3-70b-instruct:free':'google/gemma-4-31b-it:free'};
+
+  function load(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}}
+  function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+  function $(s){return document.querySelector(s);}
+  function el(t,c,h){var d=document.createElement(t);if(c)d.className=c;if(h!=null)d.innerHTML=h;return d;}
+  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');}
+
+  var cfg=load(LS.cfg,{preset:'free',base:PRESETS[0].base,model:PRESETS[0].model,key:'',system:'',speak:false,voice:'',handsFree:false});
+  if(!cfg.system) cfg.system=DEFAULT_SYS;
+  if(cfg.model&&STALE[cfg.model]){cfg.model=STALE[cfg.model];store(LS.cfg,cfg);}
+  if(!cfg.base&&!cfg.model){cfg.preset='free';cfg.base=PRESETS[0].base;cfg.model=PRESETS[0].model;}
+  var msgs=load(LS.msgs,[]);
+  var servers=load(LS.mcp,[]);
+  var busy=false,pendingReload=false,listening=false,rid=0,aborter=null,srcCache=null;
+
+  var E={stream:$('#stream'),wrap:$('#wrap'),empty:$('#empty'),input:$('#input'),send:$('#send'),
+         mic:$('#mic'),spk:$('#spk'),meta:$('#meta'),bulb:$('#bulb'),toast:$('#toast')};
+
+  /* ---------- kernel bridge ---------- */
+  function K(){try{return (window.parent&&window.parent!==window)?window.parent.Kernel:null;}catch(e){return null;}}
+  function selfSource(force){
+    if(force) srcCache=null;
+    if(srcCache!=null) return srcCache;
+    var k=K();
+    srcCache=k?k.read():'<!doctype html>\n<!-- standalone: self-editing needs the kernel page -->';
+    return srcCache;
+  }
+
+  var toastT=null;
+  function toast(t){
+    E.toast.textContent=t;E.toast.classList.add('on');
+    clearTimeout(toastT);toastT=setTimeout(function(){E.toast.classList.remove('on');},2600);
+  }
+
+  function md(t){
+    var s=esc(t),parts=s.split('```'),out=[];
+    for(var i=0;i<parts.length;i++){
+      if(i%2===1){out.push('<pre><code>'+parts[i].replace(/^[a-z0-9]*\n/i,'')+'</code></pre>');}
+      else{out.push('<p>'+parts[i]
+        .replace(/`([^`]+)`/g,'<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+        .replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')
+        .replace(/\n{2,}/g,'</p><p>').replace(/\n/g,'<br>')+'</p>');}
+    }
+    return out.join('');
+  }
