@@ -1,0 +1,84 @@
+
+  /* ---------- rendering (incremental: only new messages touch the DOM) ---------- */
+  var nodes=[];
+  var stick=true;
+  E.stream.addEventListener('scroll',function(){
+    stick=(E.stream.scrollHeight-E.stream.scrollTop-E.stream.clientHeight)<90;
+  },{passive:true});
+  function scrollDown(force){
+    if(force||stick) E.stream.scrollTop=E.stream.scrollHeight;
+  }
+
+  function paint(m){
+    if(m.role==='note'){
+      var n=el('div','note');n.textContent=m.content;E.wrap.appendChild(n);
+      return {m:m,el:n,body:n};
+    }
+    var d=el('div','msg'+(m.role==='user'?' me':''));
+    d.appendChild(el('div','who',m.role==='user'?'You':'◈'));
+    var body=el('div','body');body.innerHTML=md(m.content||'');
+    d.appendChild(body);
+    if(m.error){
+      var box=el('div','errbox');
+      var b=el('button',null,'Try again');
+      b.onclick=function(){retry();};
+      box.appendChild(b);d.appendChild(box);
+    }
+    E.wrap.appendChild(d);
+    return {m:m,el:d,body:body};
+  }
+
+  function paintNew(){
+    for(var i=nodes.length;i<msgs.length;i++) nodes.push(paint(msgs[i]));
+    syncChrome();
+  }
+  function rebuild(){
+    E.wrap.innerHTML='';nodes=[];
+    for(var i=0;i<msgs.length;i++) nodes.push(paint(msgs[i]));
+    syncChrome();
+  }
+  function syncChrome(){
+    E.empty.style.display=msgs.length?'none':'';
+    E.bulb.className='bulb'+((cfg.base&&cfg.model)?' on':'');
+    E.meta.innerHTML=(cfg.model?('<b>'+esc(cfg.model)+'</b>'):'<span style="color:#7b8496">no model chosen yet</span>')+
+      (cfg.speak?'<span>· speaking</span>':'')+(cfg.handsFree?'<span>· hands-free</span>':'');
+    scrollDown();
+  }
+
+  /* ---------- status + live streaming bubble ---------- */
+  var statusEl=null;
+  function status(txt){
+    if(!txt){if(statusEl){statusEl.remove();statusEl=null;}return;}
+    if(!statusEl){
+      statusEl=el('div','status');
+      statusEl.appendChild(el('i','spin'));
+      statusEl.appendChild(el('span'));
+      E.wrap.appendChild(statusEl);
+    }
+    statusEl.lastChild.textContent=txt;
+    scrollDown();
+  }
+
+  function liveBubble(){
+    var m={role:'assistant',content:''};
+    var d=el('div','msg streaming');
+    d.appendChild(el('div','who','◈'));
+    var body=el('div','body');
+    d.appendChild(body);
+    E.wrap.appendChild(d);
+    scrollDown();
+    var raf=0;
+    return {
+      m:m,
+      set:function(t){m.content=t;if(raf)return;
+        raf=requestAnimationFrame(function(){raf=0;body.innerHTML=md(m.content);scrollDown();});},
+      commit:function(){
+        d.classList.remove('streaming');
+        if(!m.content) m.content='(no reply)';
+        msgs.push(m);store(LS.msgs,msgs);nodes.push({m:m,el:d,body:body});
+        scrollDown();syncChrome();
+      },
+      discard:function(){d.remove();},
+      tick:function(){d.classList.remove('streaming');}
+    };
+  }
