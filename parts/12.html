@@ -1,0 +1,58 @@
+    if(name==='patch_self'){
+      var src=selfSource(true),f=args.find||'',r=args.replace||'';
+      if(!f) return 'ERROR: find was empty.';
+      var n=src.split(f).length-1;
+      if(n===0) return 'ERROR: that snippet is not in the source. Call read_self and copy it exactly.';
+      if(n>1) return 'ERROR: that snippet appears '+n+' times. Include more surrounding text.';
+      var k=K(); if(!k) return 'ERROR: self-editing needs the kernel page.';
+      k.write(src.split(f).join(r),{defer:true});
+      srcCache=null;pendingReload=true;
+      return 'OK. Applied. It appears on the live page when this turn ends.';
+    }
+    if(name==='write_self'){
+      var s=args.source||'';
+      if(s.length<300) return 'ERROR: that looks too short to be the whole site.';
+      if(s.indexOf('<html')<0||s.indexOf('<script')<0) return 'ERROR: it must be a complete HTML file with its script.';
+      var k2=K(); if(!k2) return 'ERROR: self-editing needs the kernel page.';
+      k2.write(s,{defer:true});srcCache=null;pendingReload=true;
+      return 'OK. Replaced. It appears when this turn ends.';
+    }
+    if(name==='list_mcp_tools'){
+      if(!servers.length) return 'No MCP servers are connected yet.';
+      var out=[];
+      for(var i=0;i<servers.length;i++){
+        var sv=servers[i];
+        if(args.server&&sv.name.toLowerCase()!==String(args.server).toLowerCase()) continue;
+        if(!sv.tools||!sv.tools.length) await mcpConnect(sv);
+        out.push('## '+sv.name+(sv.error?(' (error: '+sv.error+')'):''));
+        (sv.tools||[]).forEach(function(t){
+          out.push('- '+t.name+': '+(t.description||'')+' | input: '+JSON.stringify((t.inputSchema&&t.inputSchema.properties)||{}).slice(0,280));
+        });
+      }
+      saveServers();
+      return out.join('\n')||'Nothing matched.';
+    }
+    if(name==='call_mcp_tool'){
+      var sv2=null;
+      for(var j=0;j<servers.length;j++){
+        if(servers[j].name.toLowerCase()===String(args.server||'').toLowerCase()||servers[j].id===args.server) sv2=servers[j];
+      }
+      if(!sv2) return 'ERROR: no server named '+args.server+'. Connected: '+servers.map(function(x){return x.name;}).join(', ');
+      if(!sv2.session) await mcpConnect(sv2);
+      try{
+        var r2=await mcpRpc(sv2,'tools/call',{name:args.tool,arguments:args.arguments||{}});
+        var txt=((r2&&r2.content)||[]).map(function(c){return c.type==='text'?c.text:('['+c.type+']');}).join('\n');
+        return txt||JSON.stringify(r2).slice(0,4000);
+      }catch(e){return 'ERROR calling '+args.tool+': '+e.message;}
+    }
+    if(name==='http_request'){
+      try{
+        var opt={method:(args.method||'GET').toUpperCase(),headers:args.headers||{}};
+        if(opt.method!=='GET'&&opt.method!=='HEAD'&&args.body!=null) opt.body=typeof args.body==='string'?args.body:JSON.stringify(args.body);
+        var res3=await fetch(args.url,opt);
+        var body=await res3.text();
+        return res3.status+' '+res3.statusText+'\n\n'+body.slice(0,7000)+(body.length>7000?'\n…(truncated)':'');
+      }catch(e){return 'ERROR: '+e.message+'  (usually the target API blocking browser requests — that needs a server or a CORS proxy.)';}
+    }
+    return 'ERROR: unknown tool '+name;
+  }
