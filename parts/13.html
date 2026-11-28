@@ -1,0 +1,65 @@
+
+  /* ---------- the turn ---------- */
+  function convoHistory(){
+    var c=[{role:'system',content:cfg.system||DEFAULT_SYS}];
+    var kept=msgs.filter(function(m){return m.role==='user'||m.role==='assistant';}).slice(-20);
+    for(var i=0;i<kept.length;i++) c.push({role:kept[i].role,content:kept[i].content});
+    return c;
+  }
+
+  function setBusy(b){
+    busy=b;
+    E.send.textContent=b?'Stop':'Send';
+    E.send.classList.toggle('stop',b);
+    E.input.disabled=false;
+  }
+
+  async function send(text){
+    text=String(text||'').trim();
+    if(!text||busy) return;
+    if(!cfg.base||!cfg.model){toast('Choose a model in Settings first');view('setup');return;}
+    msgs.push({role:'user',content:text});store(LS.msgs,msgs);
+    E.input.value='';autoGrow();
+    paintNew();
+    setBusy(true);
+    stick=true;
+
+    var convo=convoHistory(), answered=false, currentLive=null;
+    var maxRounds=cfg.preset==='free'?4:8;
+    aborter=typeof AbortController!=='undefined'?new AbortController():null;
+    try{
+      for(var round=0;round<maxRounds;round++){
+        currentLive=liveBubble();
+        var live=currentLive;
+        var m=await ask({model:cfg.model,messages:convo,temperature:0.6,tools:TOOLS,tool_choice:'auto'},
+                        function(t){live.set(t);},aborter?aborter.signal:undefined);
+        var calls=m.tool_calls||[];
+        if(calls.length){
+          if(m.content&&m.content.trim()) live.commit(); else live.discard();
+          convo.push({role:'assistant',content:m.content||'',tool_calls:calls});
+          for(var i=0;i<calls.length;i++){
+            var c=calls[i],a={};
+            try{a=c['function'].arguments?JSON.parse(c['function'].arguments):{};}catch(e){a={};}
+            var nm=c['function'].name;
+            status(nm==='patch_self'||nm==='write_self'?'rewriting its own code…':
+                   nm==='read_self'?'reading its own code…':
+                   nm==='http_request'?'calling '+(a.url||'an API')+'…':
+                   nm==='call_mcp_tool'?'using '+(a.tool||'a tool')+' on '+(a.server||'a server')+'…':
+                   'working…');
+            var out;
+            try{out=await runTool(nm,a);}catch(e){out='ERROR: '+e.message;}
+            if((nm==='patch_self'||nm==='write_self')&&String(out).indexOf('OK')===0){
+              var note={role:'note',content:'✎ rewrote its own code — '+(a.summary||'change applied')};
+              msgs.push(note);store(LS.msgs,msgs);nodes.push(paint(note));
+            }
+            convo.push({role:'tool',tool_call_id:c.id,name:nm,content:String(out).slice(0,12000)});
+          }
+          status('');
+          continue;
+        }
+        live.m.content=(m.content||'').trim()||'(no reply)';
+        live.commit();answered=true;
+        speak(live.m.content);
+        status('');
+        break;
+      }
