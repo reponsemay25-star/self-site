@@ -1,0 +1,62 @@
+      if(!answered&&!pendingReload){
+        var n={role:'note',content:'stopped after '+maxRounds+' steps without an answer — try a smaller request'};
+        msgs.push(n);store(LS.msgs,msgs);nodes.push(paint(n));
+      }
+    }catch(e){
+      status('');
+      var aborted=!!(e&&e.name==='AbortError');
+      if(currentLive){
+        if(aborted){
+          var partial=(currentLive.m.content||'').trim();
+          currentLive.m.content=partial?partial+'\n\n⏹ stopped':'⏹ stopped';
+          currentLive.commit();
+        }else{currentLive.discard();}
+      }
+      if(!aborted){
+        var em={role:'assistant',error:true,
+          content:'⚠️ '+((e&&e.message)||'Something went wrong.')+
+            '\n\nCheck Settings: server address, model name and key.'};
+        msgs.push(em);store(LS.msgs,msgs);nodes.push(paint(em));
+      }
+    }
+    status('');setBusy(false);syncChrome();
+    aborter=null;
+
+    if(pendingReload){
+      pendingReload=false;
+      var done={role:'note',content:'✓ updated itself — now running the new code'};
+      msgs.push(done);store(LS.msgs,msgs);nodes.push(paint(done));
+      scrollDown(true);
+      setTimeout(function(){var k=K();if(k)try{k.render();}catch(e){}},500);
+    }
+  }
+
+  function retry(){
+    var i=msgs.length-1;
+    while(i>=0&&msgs[i].role!=='user') i--;
+    if(i<0) return;
+    var text=msgs[i].content;
+    msgs=msgs.slice(0,i);
+    store(LS.msgs,msgs);rebuild();
+    setTimeout(function(){send(text);},60);
+  }
+
+  /* ---------- speech ---------- */
+  var currentAudio=null;
+  function cleanSpeech(text){
+    return String(text).replace(/```[\s\S]*?```/g,' code block ').replace(/https?:\/\/\S+/g,'link')
+      .replace(/[*_#>`~]/g,'').replace(/\s+/g,' ').trim().slice(0,1200);
+  }
+  function stopSpeech(){
+    if(window.speechSynthesis)try{speechSynthesis.cancel();}catch(e){}
+    if(currentAudio){try{currentAudio.pause();}catch(e){}currentAudio=null;}
+  }
+  function speakBrowser(clean){
+    if(!window.speechSynthesis) return;
+    try{speechSynthesis.cancel();}catch(e){}
+    var u=new SpeechSynthesisUtterance(clean);
+    var vs=speechSynthesis.getVoices()||[];
+    for(var i=0;i<vs.length;i++) if(vs[i].name===cfg.voice){u.voice=vs[i];break;}
+    u.rate=1.02;
+    speechSynthesis.speak(u);
+  }
