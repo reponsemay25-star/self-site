@@ -1,0 +1,48 @@
+    var ct=res.headers.get('content-type')||'';
+    if(ct.indexOf('event-stream')>=0){
+      var txt=await res.text(),found=null,lines=txt.split(/\r?\n/);
+      for(var i=0;i<lines.length;i++){
+        var ln=lines[i].trim();
+        if(ln.indexOf('data:')!==0) continue;
+        try{var j=JSON.parse(ln.slice(5).trim());if(j&&j.id===id)found=j;}catch(e){}
+      }
+      if(!found) throw new Error('no reply in the stream');
+      if(found.error) throw new Error(String(found.error.message||JSON.stringify(found.error)).slice(0,200));
+      return found.result;
+    }
+    var jr;
+    try{jr=await res.json();}catch(e){throw new Error('reply was not JSON');}
+    if(jr.error) throw new Error(String(jr.error.message||JSON.stringify(jr.error)).slice(0,200));
+    return jr.result;
+  }
+
+  async function mcpConnect(s){
+    delete s.session;s.error=null;s.tools=[];
+    try{
+      await mcpRpc(s,'initialize',{protocolVersion:'2024-11-05',capabilities:{},clientInfo:{name:'Self',version:'1.1'}});
+      try{await mcpRpc(s,'notifications/initialized',{},true);}catch(e){}
+      var r=await mcpRpc(s,'tools/list',{});
+      s.tools=(r&&r.tools)||[];
+    }catch(e){s.error=e.message;s.tools=[];}
+    return s;
+  }
+
+  function renderServers(){
+    var box=$('#srvList');
+    if(!servers.length){box.innerHTML='<p class="note-s" style="margin:0 0 12px">Nothing connected yet.</p>';return;}
+    var out=[];
+    for(var i=0;i<servers.length;i++){
+      var s=servers[i];
+      var st=s.error?('<span class="pill bad">error</span>'):(s.tools&&s.tools.length?('<span class="pill ok">'+s.tools.length+' tools</span>'):'<span class="pill">not tested</span>');
+      var tl=(s.tools||[]).map(function(t){return '• '+t.name+' — '+String(t.description||'').slice(0,90);}).join('\n');
+      out.push('<div class="srv" data-id="'+s.id+'">'+
+        '<div class="top"><span class="nm">'+esc(s.name)+'</span>'+st+
+        '<span style="margin-left:auto;display:flex;gap:6px">'+
+        '<button class="btn sm" data-act="test">Test</button>'+
+        '<button class="btn sm danger" data-act="del">Remove</button></span></div>'+
+        '<div class="u">'+esc(s.url)+'</div>'+
+        (s.error?('<div class="tools" style="color:#ff9aa8">'+esc(s.error)+'</div>'):'')+
+        (tl?('<div class="tools">'+esc(tl)+'</div>'):'')+'</div>');
+    }
+    box.innerHTML=out.join('');
+  }
