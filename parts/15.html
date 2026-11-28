@@ -1,0 +1,70 @@
+  async function speakApi(clean){
+    var base=String(cfg.ttsBase||'').replace(/\/+$/,'');
+    if(!base) throw new Error('no voice API address');
+    var url=/\/audio\/speech$/.test(base)?base:base+'/audio/speech';
+    var h={'Content-Type':'application/json'};
+    if(cfg.ttsKey) h.Authorization='Bearer '+cfg.ttsKey;
+    var res=await fetch(url,{method:'POST',headers:h,body:JSON.stringify({
+      model:cfg.ttsModel||'tts-1',voice:cfg.ttsVoice||'alloy',input:clean,response_format:'mp3'})});
+    if(!res.ok) throw new Error('voice API '+res.status);
+    var blob=await res.blob();
+    if(blob.size<200) throw new Error('empty audio');
+    if(currentAudio){try{currentAudio.pause();}catch(e){}}
+    currentAudio=new Audio(URL.createObjectURL(blob));
+    await currentAudio.play();
+  }
+  async function speak(text){
+    if(!cfg.speak) return;
+    var clean=cleanSpeech(text);
+    if(!clean) return;
+    if(cfg.ttsEngine==='api'&&cfg.ttsBase){
+      try{await speakApi(clean);return;}
+      catch(e){toast('Your voice API did not answer — using the built-in voice');}
+    }
+    speakBrowser(clean);
+  }
+
+  var rec=null;
+  function toggleMic(){
+    var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){toast('This browser can’t listen. Try Chrome, Edge or Safari.');return;}
+    if(rec){listening=false;try{rec.stop();}catch(e){}rec=null;E.mic.classList.remove('live');return;}
+    rec=new SR();
+    rec.lang=navigator.language||'en-US';
+    rec.interimResults=true;
+    rec.continuous=!!cfg.handsFree;
+    rec.onstart=function(){listening=true;E.mic.classList.add('live');};
+    rec.onresult=function(e){
+      var s='',fin=true;
+      for(var i=0;i<e.results.length;i++){s+=e.results[i][0].transcript;if(!e.results[i].isFinal)fin=false;}
+      E.input.value=s.trim();autoGrow();
+      if(fin&&s.trim()&&cfg.handsFree&&!busy){
+        setTimeout(function(){if(E.input.value.trim())send(E.input.value);},260);
+      }
+    };
+    rec.onerror=function(e){if(e.error==='not-allowed')toast('Microphone permission was blocked.');};
+    rec.onend=function(){
+      E.mic.classList.remove('live');
+      var again=cfg.handsFree&&listening;
+      rec=null;listening=false;
+      if(again&&!busy) setTimeout(function(){if(cfg.handsFree&&!rec)toggleMic();},250);
+    };
+    try{rec.start();}catch(e){toast('Could not start the mic.');}
+  }
+
+  /* ---------- MCP ---------- */
+  function saveServers(){store(LS.mcp,servers);}
+
+  async function mcpRpc(s,method,params,notify){
+    var id=++rid;
+    var body={jsonrpc:'2.0',method:method,params:params||{}};
+    if(!notify) body.id=id;
+    var h={'Content-Type':'application/json','Accept':'application/json, text/event-stream'};
+    if(s.hk&&s.hv) h[s.hk]=s.hv;
+    if(s.session) h['Mcp-Session-Id']=s.session;
+    var res;
+    try{res=await fetch(s.url,{method:'POST',headers:h,body:JSON.stringify(body)});}
+    catch(e){throw new Error('could not reach it (CORS or offline)');}
+    var sid=res.headers.get('Mcp-Session-Id');if(sid)s.session=sid;
+    if(!res.ok) throw new Error('HTTP '+res.status+' '+(await res.text()).slice(0,120));
+    if(notify) return null;
