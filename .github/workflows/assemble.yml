@@ -1,0 +1,34 @@
+name: assemble
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'parts/**'
+      - '.github/workflows/assemble.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Join the parts into index.html
+        run: |
+          for i in $(seq 1 21); do cat "parts/$i.html"; done > index.html
+          echo "b1d83cbe33f01188e3658be226012b90ecad5821b9c2c221fcb8303dfcff110f  index.html" | sha256sum -c -
+
+      - name: Commit the result
+        run: |
+          git config user.name "self-site"
+          git config user.email "actions@users.noreply.github.com"
+          git add index.html
+          if git diff --cached --quiet; then
+            echo "index.html already up to date"
+          else
+            git commit -m "assemble index.html [skip ci]"
+            git push
+          fi
