@@ -8,7 +8,7 @@
   function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
   function $(s){return document.querySelector(s);}
   function el(t,c,h){var d=document.createElement(t);if(c)d.className=c;if(h!=null)d.innerHTML=h;return d;}
-  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');}
+  function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
   var cfg=load(LS.cfg,{preset:'free',base:PRESETS[0].base,model:PRESETS[0].model,key:'',system:'',speak:false,voice:'',handsFree:false});
   if(!cfg.system) cfg.system=DEFAULT_SYS;
