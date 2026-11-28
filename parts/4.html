@@ -1,0 +1,79 @@
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="bulb" id="bulb"></span>Self<small>&nbsp;· a site that rewrites itself</small></div>
+  <nav>
+    <button data-v="chat" class="on">Chat</button>
+    <button data-v="code">Code</button>
+    <button data-v="connect">Connect</button>
+    <button data-v="setup">Settings</button>
+  </nav>
+</header>
+
+<main>
+  <section class="view on" data-v="chat">
+    <div id="stream">
+      <div class="wrap" id="empty">
+        <div class="empty">
+          <h1>Talk to your website.</h1>
+          <p>It can read and rewrite its own code, call APIs and MCP servers, and speak out loud.</p>
+          <ul class="chips">
+            <li>Make the accent colour green</li>
+            <li>Add a notes tab that saves what I type</li>
+            <li>Give yourself a name and a face</li>
+            <li>Add a button that reads the weather where I am</li>
+          </ul>
+          <p style="margin-top:18px;font-size:13px">Works right now — the default brain is free and needs no key. Change it in <b>Settings</b>.</p>
+        </div>
+      </div>
+      <div class="wrap" id="wrap"></div>
+    </div>
+    <div id="composer">
+      <div class="meta" id="meta"></div>
+      <div class="composer">
+        <button class="icon" id="mic" title="Talk to it">🎙</button>
+        <textarea id="input" rows="1" placeholder="Type, or tap the mic and speak…"></textarea>
+        <button class="icon" id="spk" title="Speak replies out loud">🔈</button>
+        <button class="go" id="send">Send</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" data-v="code">
+    <div class="pane"><div class="pane-in">
+      <div class="card">
+        <h2>This is the whole website</h2>
+        <p class="d">One file. Edit it here and save, or just ask in Chat and it edits itself. Nothing is hidden from you.</p>
+        <textarea class="code" id="code" spellcheck="false"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="btn pri" id="codeSave">Save &amp; reload</button>
+          <button class="btn" id="codeDl">Download</button>
+          <button class="btn danger" id="codeReset">Restore original</button>
+          <span class="note-s" id="codeInfo" style="margin:0 0 0 auto"></span>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="view" data-v="connect">
+    <div class="pane"><div class="pane-in">
+      <div class="card">
+        <h2>MCP servers</h2>
+        <p class="d">Add a remote MCP server and its tools become usable in chat. Paste the server's URL — if it wants an API key, put it in the header field.</p>
+        <div id="srvList"></div>
+        <div class="field"><label>Name</label><input type="text" id="srvName" placeholder="e.g. Notion, Notes, Weather"></div>
+        <div class="field"><label>Server URL</label><input type="url" id="srvUrl" placeholder="https://example.com/mcp"></div>
+        <div class="two">
+          <div class="field"><label>Auth header (optional)</label><input type="text" id="srvHk" placeholder="Authorization"></div>
+          <div class="field"><label>Value (optional)</label><input type="password" id="srvHv" placeholder="Bearer …"></div>
+        </div>
+        <div class="row"><button class="btn pri" id="srvAdd">Add server</button></div>
+        <p class="note-s">Most MCP servers allow browser connections; a few block them. If one refuses, the reason appears next to it.</p>
+      </div>
+      <div class="card">
+        <h2>Any API, no setup</h2>
+        <p class="d">Plain web APIs need no registration. Ask in chat — “get me the weather in Lisbon from a free API” — and it will call the endpoint and show you the result.</p>
+      </div>
+    </div></div>
+  </section>
