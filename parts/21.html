@@ -1,0 +1,60 @@
+
+<script>
+(function(){
+  var KEY='self.src.v1';
+  var raw=document.getElementById('seed').textContent;
+  var SEED=raw.split('<\\/script>').join('</'+'script>').replace(/^\n/,'');
+
+  var stage=document.getElementById('stage');
+  var btn=document.getElementById('kernelBtn');
+  var sheet=document.getElementById('sheet');
+  var ta=document.getElementById('sheetSrc');
+  var note=document.getElementById('sheetNote');
+
+  function stored(){try{return localStorage.getItem(KEY);}catch(e){return null;}}
+  function current(){var s=stored();return (s&&s.trim())?s:SEED;}
+
+  /* opts.defer === true stores the new code without reloading yet.
+     The app uses this so a self-edit mid-reply cannot destroy the running turn. */
+  function write(src,opts){
+    try{localStorage.setItem(KEY,src);}
+    catch(e){alert('Could not save: '+e.message);return;}
+    if(!opts||opts.defer!==true) render();
+  }
+  function render(){stage.srcdoc=current();}
+  function reset(){try{localStorage.removeItem(KEY);}catch(e){}render();}
+
+  window.Kernel={read:current,seed:function(){return SEED;},write:write,reset:reset,render:render};
+
+  function openSheet(){ta.value=current();note.textContent='';sheet.classList.add('on');}
+  function closeSheet(){sheet.classList.remove('on');}
+
+  btn.addEventListener('click',function(){sheet.classList.contains('on')?closeSheet():openSheet();});
+  document.getElementById('sheetClose').addEventListener('click',closeSheet);
+  document.getElementById('sheetSave').addEventListener('click',function(){
+    write(ta.value);
+    note.textContent='Saved — the site is running your code.';
+    setTimeout(closeSheet,450);
+  });
+  document.getElementById('sheetReset').addEventListener('click',function(){
+    if(confirm('Go back to the very first version of this site?')){reset();closeSheet();}
+  });
+  document.getElementById('sheetDownload').addEventListener('click',function(){
+    var b=new Blob([ta.value],{type:'text/html'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='self.html';a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+  });
+  document.getElementById('sheetImport').addEventListener('click',function(){document.getElementById('sheetFile').click();});
+  document.getElementById('sheetFile').addEventListener('change',function(){
+    var f=this.files&&this.files[0];if(!f)return;
+    var fr=new FileReader();
+    fr.onload=function(){ta.value=String(fr.result);note.textContent='Loaded — press Save & reload to apply.';};
+    fr.readAsText(f);
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();});
+
+  render();
+})();
+</script>
+</body>
+</html>
