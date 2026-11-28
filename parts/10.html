@@ -1,0 +1,67 @@
+      var reader=res.body.getReader(),dec=new TextDecoder(),buf='',content='',calls=[];
+      while(true){
+        var chunk=await reader.read();
+        if(chunk.done) break;
+        buf+=dec.decode(chunk.value,{stream:true});
+        var nl;
+        while((nl=buf.indexOf('\n'))>=0){
+          var line=buf.slice(0,nl).trim();buf=buf.slice(nl+1);
+          if(line.indexOf('data:')!==0) continue;
+          var data=line.slice(5).trim();
+          if(!data||data==='[DONE]') continue;
+          var j;try{j=JSON.parse(data);}catch(e){continue;}
+          var d=j.choices&&j.choices[0]&&j.choices[0].delta;
+          if(!d) continue;
+          if(d.content){content+=d.content;onText(content);}
+          if(d.tool_calls){
+            for(var i=0;i<d.tool_calls.length;i++){
+              var tc=d.tool_calls[i],ix=tc.index||0;
+              calls[ix]=calls[ix]||{id:'',type:'function',function:{name:'',arguments:''}};
+              if(tc.id) calls[ix].id=tc.id;
+              if(tc.function){
+                if(tc.function.name) calls[ix].function.name+=tc.function.name;
+                if(tc.function.arguments) calls[ix].function.arguments+=tc.function.arguments;
+              }
+            }
+          }
+        }
+      }
+      var out={role:'assistant',content:content};
+      var real=calls.filter(Boolean);
+      if(real.length){
+        for(var k=0;k<real.length;k++) if(!real[k].id) real[k].id='call_'+(Date.now()+k);
+        out.tool_calls=real;
+      }
+      return out;
+    }catch(e){
+      if(e&&e.name==='AbortError') throw e;
+      var blob=String((e&&e.message)||'')+' '+String((e&&e.raw)||'');
+      // free/no-key endpoints throttle hard: wait it out and try once more instead of failing
+      if((e&&(e.statusCode===402||e.statusCode===429))&&!opts.waited){
+        var waitMs=Math.min(Math.max(e.retryAfter?e.retryAfter*1000:30000,2000),60000);
+        status('the free brain is busy — waiting '+Math.round(waitMs/1000)+'s and trying again');
+        await new Promise(function(r){setTimeout(r,waitMs);});
+        if(signal&&signal.aborted){status('');throw e;}
+        status('');
+        return ask(payload,onText,signal,{retried:opts.retried,waited:true,noStream:opts.noStream});
+      }
+      // most common failure by far: the model name was retired. Find a live one and retry once.
+      if(!opts.retried&&/model|404|not found|does not exist|not supported/i.test(blob)){
+        var pick=await discoverModel();
+        if(pick&&pick!==cfg.model){
+          cfg.model=pick;store(LS.cfg,cfg);syncChrome();
+          toast('That model was out of date — switched to '+pick);
+          return ask(payload,onText,signal,{retried:true,noStream:opts.noStream});
+        }
+      }
+      // streaming unsupported or broken: try once without it
+      if(!opts.noStream){
+        var r2=await request(Object.assign({},payload,{stream:false}),signal);
+        var w=await r2.json();
+        var m2=(w.choices&&w.choices[0]&&w.choices[0].message)||{role:'assistant',content:''};
+        if(m2.content) onText(m2.content);
+        return m2;
+      }
+      throw e;
+    }
+  }
