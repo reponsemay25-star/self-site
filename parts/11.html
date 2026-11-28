@@ -1,0 +1,40 @@
+
+  /* ---------- tools ---------- */
+  var TOOLS=[
+    {type:'function',function:{name:'read_self',description:'Read this website\u2019s own source code. Pass around to get just the part you need \u2014 far cheaper and more accurate than reading the whole file.',
+      parameters:{type:'object',properties:{
+        around:{type:'string',description:'Text to centre the excerpt on, e.g. "--acc" or "<nav>". Omit to read the start of the file.'},
+        chars:{type:'string',description:'How many characters to return, up to 12000.'}}}}},
+    {type:'function',function:{name:'patch_self',description:'Edit your own source code by replacing one exact snippet. Prefer this for changes. Goes live when the turn ends.',
+      parameters:{type:'object',properties:{
+        find:{type:'string',description:'Exact text that appears exactly once in the source.'},
+        replace:{type:'string',description:'Text to put in its place.'},
+        summary:{type:'string',description:'One plain-English line describing the change.'}},
+        required:['find','replace']}}},
+    {type:'function',function:{name:'write_self',description:'Replace the entire source code of this website. Only for a full rewrite.',
+      parameters:{type:'object',properties:{source:{type:'string'},summary:{type:'string'}},required:['source']}}},
+    {type:'function',function:{name:'list_mcp_tools',description:'List the tools available on the connected MCP servers.',
+      parameters:{type:'object',properties:{server:{type:'string',description:'Optional server name.'}}}}},
+    {type:'function',function:{name:'call_mcp_tool',description:'Call a tool on a connected MCP server.',
+      parameters:{type:'object',properties:{server:{type:'string'},tool:{type:'string'},
+        arguments:{type:'object',description:'Arguments for the tool.'}},required:['server','tool']}}},
+    {type:'function',function:{name:'http_request',description:'Call any HTTP API and return status and body. Subject to browser CORS rules.',
+      parameters:{type:'object',properties:{url:{type:'string'},method:{type:'string'},
+        headers:{type:'object'},body:{type:'string'}},required:['url']}}}
+  ];
+
+  async function runTool(name,args){
+    args=args||{};
+    if(name==='read_self'){
+      var src=selfSource(true),around=String(args.around||'').trim();
+      var max=args.chars?Math.min(Math.max(parseInt(args.chars,10)||0,400),12000):(cfg.preset==='free'?4000:9000);
+      if(!around){
+        return 'The file is '+src.length+' characters long. Here are the first '+max+':\n'+src.slice(0,max)+
+          '\n\n...[cut] For the rest, call read_self with around:"some text" to jump straight to it.';
+      }
+      var at=src.indexOf(around);
+      if(at<0) return 'ERROR: "'+around+'" does not appear in the source. Try a shorter, more exact string.';
+      var start=Math.max(0,at-700),end=Math.min(src.length,at+max);
+      return (start>0?'...[cut]\n':'')+src.slice(start,end)+(end<src.length?'\n...[cut]':'')+
+        '\n\n[excerpt around "'+around+'"]';
+    }
