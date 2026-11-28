@@ -1,0 +1,51 @@
+
+  <section class="view" data-v="setup">
+    <div class="pane"><div class="pane-in">
+      <div class="card">
+        <h2>Which brain to use</h2>
+        <p class="d">Pick one. Every option has a free way to run it — you are never charged by me.</p>
+        <div class="field"><label>Provider</label><select id="preset"></select></div>
+        <div class="field"><label>Server address</label><input type="text" id="base" placeholder="https://…/v1"></div>
+        <div class="field">
+          <label>Model</label>
+          <div class="row">
+            <input type="text" id="model" list="modelList" placeholder="model name" style="flex:1 1 200px">
+            <button class="btn sm" id="loadModels">Fetch list</button>
+          </div>
+          <datalist id="modelList"></datalist>
+        </div>
+        <div class="field"><label>API key <span style="font-weight:400;color:#7b8496">— kept only in this browser</span></label><input type="password" id="key" placeholder="paste key, or leave empty for a local model"></div>
+        <div class="row"><button class="btn pri" id="saveCfg">Save</button><button class="btn" id="testCfg">Test connection</button></div>
+        <p class="note-s" id="presetNote"></p>
+      </div>
+
+      <div class="card">
+        <h2>Voice</h2>
+        <label class="switch"><input type="checkbox" id="speakOn"> Speak replies out loud</label>
+        <div class="field" style="margin-top:12px">
+          <label>Voice engine</label>
+          <select id="ttsEngine">
+            <option value="browser">Built-in browser voice — free, no key needed</option>
+            <option value="api">My own voice API — any OpenAI-compatible speech endpoint</option>
+          </select>
+        </div>
+        <div class="field" id="voicePick"><label>Voice</label><select id="voiceSel"></select></div>
+        <div id="ttsApiBox" style="display:none">
+          <div class="field"><label>Voice API address</label><input type="text" id="ttsBase" placeholder="https://api.openai.com/v1"></div>
+          <div class="two">
+            <div class="field"><label>Model</label><input type="text" id="ttsModel" placeholder="tts-1"></div>
+            <div class="field"><label>Voice name</label><input type="text" id="ttsVoice" placeholder="alloy"></div>
+          </div>
+          <div class="field"><label>API key</label><input type="password" id="ttsKey" placeholder="sk-…"></div>
+          <button class="btn sm" id="ttsTest">Hear a sample</button>
+          <p class="note-s">Anything that accepts POST /audio/speech with {model, voice, input} works — OpenAI, Groq, ElevenLabs-compatible gateways, a local server. If it fails, the built-in voice takes over.</p>
+        </div>
+        <label class="switch" style="margin-top:12px"><input type="checkbox" id="handsFree"> Hands-free — keep listening, send when I stop talking</label>
+        <p class="note-s">Listening uses your browser's own speech engine: free, no key, no data sent anywhere. Works in Chrome, Edge and Safari (not Firefox) and needs the page on https or localhost.</p>
+      </div>
+
+      <div class="card">
+        <h2>How it thinks</h2>
+        <div class="field"><label>Instructions</label><textarea id="sys" rows="5"></textarea></div>
+        <div class="row"><button class="btn pri" id="saveSys">Save</button><button class="btn" id="resetSys">Reset</button></div>
+      </div>
