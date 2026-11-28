@@ -1,0 +1,79 @@
+
+  /* ---------- panes ---------- */
+  function fillCode(){
+    var src=selfSource(true);
+    $('#code').value=src;
+    $('#codeInfo').textContent=src.split('\n').length+' lines · '+(src.length/1024).toFixed(1)+' KB';
+  }
+  function fillSetup(){
+    var sel=$('#preset');
+    if(!sel.options.length) sel.innerHTML=PRESETS.map(function(p){return '<option value="'+p.id+'">'+esc(p.name)+'</option>';}).join('');
+    sel.value=cfg.preset||'custom';
+    $('#base').value=cfg.base||'';
+    $('#model').value=cfg.model||'';
+    $('#key').value=cfg.key||'';
+    $('#sys').value=cfg.system||DEFAULT_SYS;
+    $('#speakOn').checked=!!cfg.speak;
+    $('#handsFree').checked=!!cfg.handsFree;
+    var p=PRESETS.filter(function(x){return x.id===cfg.preset;})[0];
+    $('#presetNote').textContent=p?p.note:'';
+    $('#ttsEngine').value=cfg.ttsEngine||'browser';
+    $('#ttsBase').value=cfg.ttsBase||'';
+    $('#ttsModel').value=cfg.ttsModel||'';
+    $('#ttsVoice').value=cfg.ttsVoice||'';
+    $('#ttsKey').value=cfg.ttsKey||'';
+    ttsUI();
+    fillVoices();
+  }
+  function ttsUI(){
+    var api=($('#ttsEngine').value||'browser')==='api';
+    $('#voicePick').style.display=api?'none':'';
+    $('#ttsApiBox').style.display=api?'':'none';
+  }
+  function saveTts(){
+    cfg.ttsEngine=$('#ttsEngine').value;
+    cfg.ttsBase=$('#ttsBase').value.trim();
+    cfg.ttsModel=$('#ttsModel').value.trim();
+    cfg.ttsVoice=$('#ttsVoice').value.trim();
+    cfg.ttsKey=$('#ttsKey').value.trim();
+    store(LS.cfg,cfg);
+    ttsUI();
+  }
+  function fillVoices(){
+    if(!window.speechSynthesis) return;
+    var vs=speechSynthesis.getVoices()||[];
+    var sel=$('#voiceSel');
+    sel.innerHTML='<option value="">Browser default</option>'+vs.map(function(v){
+      return '<option value="'+esc(v.name)+'">'+esc(v.name)+' · '+esc(v.lang)+'</option>';
+    }).join('');
+    sel.value=cfg.voice||'';
+  }
+  if(window.speechSynthesis) speechSynthesis.onvoiceschanged=function(){if($('#voiceSel'))fillVoices();};
+
+  function view(v){
+    var secs=document.querySelectorAll('.view');
+    for(var i=0;i<secs.length;i++) secs[i].classList.toggle('on',secs[i].getAttribute('data-v')===v);
+    var bs=document.querySelectorAll('nav button');
+    for(var j=0;j<bs.length;j++) bs[j].classList.toggle('on',bs[j].getAttribute('data-v')===v);
+    if(v==='code') fillCode();
+    if(v==='connect') renderServers();
+    if(v==='setup') fillSetup();
+  }
+
+  /* ---------- wiring ---------- */
+  var navBtns=document.querySelectorAll('nav button');
+  for(var nb=0;nb<navBtns.length;nb++){
+    navBtns[nb].addEventListener('click',function(){view(this.getAttribute('data-v'));});
+  }
+
+  function autoGrow(){
+    var t=E.input;t.style.height='auto';t.style.height=Math.min(t.scrollHeight,150)+'px';
+  }
+  E.input.addEventListener('input',autoGrow);
+  E.input.addEventListener('keydown',function(e){
+    if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send(this.value);}
+  });
+  E.send.addEventListener('click',function(){
+    if(busy){if(aborter)try{aborter.abort();}catch(e){}status('stopping…');return;}
+    send(E.input.value);
+  });
