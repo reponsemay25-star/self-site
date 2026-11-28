@@ -1,0 +1,63 @@
+
+  /* ---------- model ---------- */
+  function baseUrl(){return String(cfg.base||'').replace(/\/+$/,'');}
+  function headers(){
+    var h={'Content-Type':'application/json'};
+    if(cfg.key) h.Authorization='Bearer '+cfg.key;
+    if(/openrouter\.ai/.test(cfg.base)){
+      h['HTTP-Referer']=location.origin||'https://localhost';
+      h['X-Title']='Self';
+    }
+    return h;
+  }
+  function errText(status,txt){
+    var msg=String(txt||'');
+    try{var j=JSON.parse(msg);msg=String((j.error&&(j.error.message||j.error))||msg);}catch(e){}
+    msg=msg.slice(0,300);
+    if(status===402||status===429) return status+' — the free endpoint is busy or rate-limited. Wait about 30 seconds and try again, or add a free key in Settings.';
+    if(status===401||status===403) return status+' — that key was refused. Check it in Settings.';
+    if(status===413) return status+' — the free endpoint allows 16,000 characters per request. Your change was already saved; the free brain just cannot talk about it. Add a free key in Settings for longer conversations.';
+    return status+' — '+msg;
+  }
+
+  async function request(payload,signal){
+    var res=await fetch(baseUrl()+'/chat/completions',
+      {method:'POST',headers:headers(),body:JSON.stringify(payload),signal:signal});
+    if(!res.ok){
+      var raw=await res.text();
+      var err=new Error(errText(res.status,raw));
+      err.statusCode=res.status;err.raw=raw;
+      var ra=res.headers.get('Retry-After');
+      if(ra) err.retryAfter=parseInt(ra,10)||0;
+      throw err;
+    }
+    return res;
+  }
+
+  /* asks the provider what it can actually run, so a retired model name never bricks the site */
+  async function discoverModel(){
+    try{
+      var r=await fetch(baseUrl()+'/models',{headers:cfg.key?{Authorization:'Bearer '+cfg.key}:{}});
+      if(!r.ok) return null;
+      var j=await r.json();
+      var ids=((j.data||j.models||[])).map(function(m){return m.id||m.name;}).filter(Boolean);
+      if(!ids.length) return null;
+      var free=ids.filter(function(id){return /:free$/.test(id);});
+      var pool=free.length?free:ids;
+      var good=pool.filter(function(id){return /flash|mini|small|lite|fast|instruct|chat|oss|gemma/i.test(id);});
+      return good[0]||pool[0];
+    }catch(e){return null;}
+  }
+
+  /* streams tokens when the provider supports it, otherwise falls back to one response */
+  async function ask(payload,onText,signal,opts){
+    opts=opts||{};
+    try{
+      var res=await request(Object.assign({},payload,{stream:true}),signal);
+      var ct=res.headers.get('content-type')||'';
+      if(ct.indexOf('event-stream')<0){
+        var whole=await res.json();
+        var msg=(whole.choices&&whole.choices[0]&&whole.choices[0].message)||{role:'assistant',content:''};
+        if(msg.content) onText(msg.content);
+        return msg;
+      }
