@@ -1,0 +1,46 @@
+  E.mic.addEventListener('click',toggleMic);
+  E.spk.addEventListener('click',function(){
+    cfg.speak=!cfg.speak;store(LS.cfg,cfg);
+    this.classList.toggle('on',cfg.speak);
+    if(!cfg.speak) stopSpeech();
+    toast(cfg.speak?'Replies will be spoken':'Voice off');syncChrome();
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&busy&&aborter){try{aborter.abort();}catch(err){}}
+  });
+  var ttsFields=['#ttsEngine','#ttsBase','#ttsModel','#ttsVoice','#ttsKey'];
+  for(var tf=0;tf<ttsFields.length;tf++) $(ttsFields[tf]).addEventListener('change',saveTts);
+  $('#ttsTest').addEventListener('click',function(){
+    saveTts();
+    var was=cfg.speak;cfg.speak=true;
+    speak('Hello. This is how I will sound when I answer you.');
+    setTimeout(function(){cfg.speak=was;},200);
+  });
+  $('#resetCfg').addEventListener('click',function(){
+    if(!confirm('Reset provider, keys, voice and instructions back to the defaults?'))return;
+    cfg={preset:'free',base:PRESETS[0].base,model:PRESETS[0].model,key:'',system:DEFAULT_SYS,
+      speak:false,voice:'',handsFree:false,ttsEngine:'browser',ttsBase:'',ttsModel:'',ttsVoice:'',ttsKey:''};
+    store(LS.cfg,cfg);fillSetup();E.spk.classList.remove('on');syncChrome();toast('Settings reset');
+  });
+  E.wrap.addEventListener('click',function(e){
+    var li=e.target.closest('.chips li');
+    if(li){E.input.value=li.textContent;autoGrow();E.input.focus();}
+  });
+  $('#empty').addEventListener('click',function(e){
+    var li=e.target.closest('.chips li');
+    if(li){E.input.value=li.textContent;autoGrow();E.input.focus();}
+  });
+
+  $('#codeSave').addEventListener('click',function(){
+    var k=K();if(!k){toast('Self-editing needs the kernel page');return;}
+    k.write($('#code').value);srcCache=null;toast('Saved — reloading');
+  });
+  $('#codeDl').addEventListener('click',function(){
+    var b=new Blob([$('#code').value],{type:'text/html'});
+    var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='self.html';a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+  });
+  $('#codeReset').addEventListener('click',function(){
+    if(!confirm('Throw away all edits and go back to the first version?'))return;
+    var k=K();if(k)k.reset();
+  });
